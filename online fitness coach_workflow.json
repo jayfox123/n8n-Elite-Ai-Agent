@@ -1,0 +1,563 @@
+{
+  "name": "Coach — Consultation Booking Pipeline — Typeform",
+  "nodes": [
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440001",
+      "name": "Typeform — New Booking Submitted",
+      "type": "n8n-nodes-base.typeformTrigger",
+      "typeVersion": 1,
+      "position": [240, 400],
+      "webhookId": "550e8400-e29b-41d4-a716-446655440000",
+      "parameters": {
+        "formId": "REPLACE_WITH_TYPEFORM_FORM_ID",
+        "simplifyAnswers": true,
+        "onlyAnswers": false
+      },
+      "credentials": {
+        "typeformApi": {
+          "id": "1",
+          "name": "Typeform — Production — Coach"
+        }
+      },
+      "notes": "TRIGGER: Fires on every new Typeform submission. The workflow MUST be ACTIVATED in n8n to receive live webhook data. simplifyAnswers=true maps your question titles directly as JSON keys — open the next node's notes to see which titles to update."
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440002",
+      "name": "Set — Normalize Client Fields",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [480, 400],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "assign-001",
+              "name": "clientName",
+              "value": "={{ $json[\"Full Name\"] }}",
+              "type": "string"
+            },
+            {
+              "id": "assign-002",
+              "name": "clientFirstName",
+              "value": "={{ ($json[\"Full Name\"] ?? '').split(' ')[0] }}",
+              "type": "string"
+            },
+            {
+              "id": "assign-003",
+              "name": "clientLastName",
+              "value": "={{ ($json[\"Full Name\"] ?? '').split(' ').slice(1).join(' ') }}",
+              "type": "string"
+            },
+            {
+              "id": "assign-004",
+              "name": "clientEmail",
+              "value": "={{ ($json[\"Email Address\"] ?? '').toLowerCase().trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "assign-005",
+              "name": "clientPhone",
+              "value": "={{ $json[\"Phone Number\"] ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "assign-006",
+              "name": "bookingDate",
+              "value": "={{ $json[\"Booking Date\"] ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "assign-007",
+              "name": "bookingTime",
+              "value": "={{ $json[\"Booking Time\"] ?? '09:00' }}",
+              "type": "string"
+            },
+            {
+              "id": "assign-008",
+              "name": "coachingGoal",
+              "value": "={{ $json[\"Coaching Goal\"] ?? $json[\"What is your main coaching goal?\"] ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "assign-009",
+              "name": "source",
+              "value": "={{ $json[\"How did you hear about us?\"] ?? $json[\"How did you find me?\"] ?? 'Not specified' }}",
+              "type": "string"
+            },
+            {
+              "id": "assign-010",
+              "name": "dateAdded",
+              "value": "={{ $now.toFormat('yyyy-MM-dd') }}",
+              "type": "string"
+            },
+            {
+              "id": "assign-011",
+              "name": "bookingDateTime",
+              "value": "={{ $json[\"Booking Date\"] + 'T' + ($json[\"Booking Time\"] ?? '09:00') + ':00' }}",
+              "type": "string"
+            },
+            {
+              "id": "assign-012",
+              "name": "reminderDateTime",
+              "value": "={{ DateTime.fromISO($json[\"Booking Date\"] + 'T' + ($json[\"Booking Time\"] ?? '09:00') + ':00').minus({ hours: 24 }).toISO() }}",
+              "type": "string"
+            },
+            {
+              "id": "assign-013",
+              "name": "notionDueDate",
+              "value": "={{ DateTime.fromISO($json[\"Booking Date\"]).minus({ days: 1 }).toISODate() }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "notes": "NORMALISE: Maps Typeform output to clean variable names used by every downstream node. ACTION REQUIRED — update the field name strings in quotes to exactly match your Typeform question titles:\n  'Full Name'               → your name question title\n  'Email Address'           → your email question title\n  'Phone Number'            → your phone question title\n  'Booking Date'            → your date question title\n  'Booking Time'            → your time question title\n  'Coaching Goal'           → your goal question title\n  'How did you hear about us?' → your source question title\nreminderDateTime is pre-calculated as 24 hours before the booking. notionDueDate is the day before."
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440003",
+      "name": "Google Sheets — Upsert Client to CRM",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [720, 400],
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "id"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Name": "={{ $json.clientName }}",
+            "Email": "={{ $json.clientEmail }}",
+            "Phone": "={{ $json.clientPhone }}",
+            "Booking Date": "={{ $json.bookingDate }}",
+            "Booking Time": "={{ $json.bookingTime }}",
+            "Coaching Goal": "={{ $json.coachingGoal }}",
+            "Source": "={{ $json.source }}",
+            "Status": "New",
+            "Date Added": "={{ $json.dateAdded }}"
+          },
+          "matchingColumns": ["Email"],
+          "schema": [
+            {
+              "id": "Name",
+              "displayName": "Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": true,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Phone",
+              "displayName": "Phone",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Booking Date",
+              "displayName": "Booking Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Booking Time",
+              "displayName": "Booking Time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Coaching Goal",
+              "displayName": "Coaching Goal",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Source",
+              "displayName": "Source",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Status",
+              "displayName": "Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Date Added",
+              "displayName": "Date Added",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "2",
+          "name": "Google Sheets — Production — Coach"
+        }
+      },
+      "notes": "CRM: Uses appendOrUpdate — if a row with a matching Email exists it updates that row; otherwise it appends a new one. No duplicate clients. SETUP REQUIRED:\n  1. Replace REPLACE_WITH_GOOGLE_SHEET_ID with your spreadsheet ID (found in the URL: docs.google.com/spreadsheets/d/SHEET_ID/edit)\n  2. Set sheetName value to the correct tab (default: gid=0 = first tab)\n  3. Ensure row 1 of your sheet has EXACTLY these headers: Name | Email | Phone | Booking Date | Booking Time | Coaching Goal | Source | Status | Date Added\n  4. Connect Google Sheets OAuth2 credential\nNote: Status always sets to 'New' on each booking — update manually in the sheet if re-booking an existing client."
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440004",
+      "name": "Gmail — Send Welcome Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2,
+      "position": [960, 400],
+      "parameters": {
+        "sendTo": "={{ $('Set — Normalize Client Fields').item.json.clientEmail }}",
+        "subject": "You're booked! Here's everything you need for our call 🎯",
+        "emailType": "html",
+        "message": "=<!DOCTYPE html>\n<html lang='en'>\n<head>\n<meta charset='UTF-8'>\n<meta name='viewport' content='width=device-width,initial-scale=1.0'>\n<style>\n  body{margin:0;padding:0;background:#f4f1ee;font-family:Georgia,'Times New Roman',serif;color:#2c2c2c;}\n  .wrapper{max-width:600px;margin:24px auto;background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,0.08);}\n  .header{background:linear-gradient(135deg,#2c6e49 0%,#1b4332 100%);padding:48px 40px;text-align:center;}\n  .header h1{margin:0 0 8px;color:#ffffff;font-size:28px;font-weight:normal;letter-spacing:-0.5px;}\n  .header p{margin:0;color:#a7c4b5;font-size:16px;}\n  .body{padding:40px;line-height:1.75;font-size:15px;}\n  .booking-card{background:#f0f7f4;border-left:4px solid #2c6e49;padding:20px 24px;margin:28px 0;border-radius:0 8px 8px 0;}\n  .booking-card strong{color:#1b4332;font-size:15px;display:block;margin-bottom:10px;}\n  .booking-card p{margin:4px 0;color:#2c2c2c;font-size:15px;}\n  .booking-card a{color:#2c6e49;font-weight:bold;}\n  h3{color:#1b4332;font-size:18px;margin:32px 0 12px;font-weight:normal;border-bottom:1px solid #e8e0d8;padding-bottom:8px;}\n  ul{padding-left:22px;margin:0 0 24px;}\n  ul li{margin:10px 0;color:#444;}\n  .prep-card{background:#fff9f0;border-left:4px solid #d4852a;padding:20px 24px;margin:28px 0;border-radius:0 8px 8px 0;}\n  .prep-card strong{color:#8b4513;font-size:15px;display:block;margin-bottom:10px;}\n  ol{padding-left:22px;margin:8px 0 0;}\n  ol li{margin:8px 0;color:#444;}\n  .sign-off{margin-top:36px;padding-top:24px;border-top:1px solid #e8e0d8;}\n  .footer{background:#f4f1ee;padding:20px 40px;text-align:center;font-size:12px;color:#999;line-height:1.6;}\n</style>\n</head>\n<body>\n<div class='wrapper'>\n  <div class='header'>\n    <h1>You're officially booked! 🎯</h1>\n    <p>Your consultation call is confirmed</p>\n  </div>\n  <div class='body'>\n    <p>Hi <strong>{{ $('Set — Normalize Client Fields').item.json.clientFirstName }}</strong>,</p>\n    <p>I'm so glad you took this step. Reaching out takes real courage, and I don't take lightly the trust you're placing in this process. I'm genuinely looking forward to our conversation.</p>\n\n    <div class='booking-card'>\n      <strong>📅 Your Booking Details</strong>\n      <p><strong>Date:</strong> {{ $('Set — Normalize Client Fields').item.json.bookingDate }}</p>\n      <p><strong>Time:</strong> {{ $('Set — Normalize Client Fields').item.json.bookingTime }}</p>\n      <p><strong>Join here:</strong> <a href='{{ZOOM_LINK}}'>Click to open your Zoom call</a></p>\n    </div>\n\n    <h3>What to expect on our call</h3>\n    <ul>\n      <li><strong>It's a real conversation, not a consultation.</strong> I'll ask questions to understand exactly where you are right now — and where you want to go.</li>\n      <li><strong>Zero pressure, zero sales pitch.</strong> This is your time. We'll explore what's possible for you in an honest, judgment-free space.</li>\n      <li><strong>You'll leave with clarity.</strong> Even if we decide we're not the right fit, you'll walk away with at least one powerful, actionable insight about your next step.</li>\n    </ul>\n\n    <div class='prep-card'>\n      <strong>✏️ A short exercise before we speak</strong>\n      <p style='margin:0 0 8px;color:#444;'>Take 10 minutes before our call to reflect on these three questions — it will make our time together so much more impactful:</p>\n      <ol>\n        <li>What are your <strong>top 3 goals</strong> you'd love to achieve in the next 6 months?</li>\n        <li>What has been the <strong>single biggest obstacle</strong> standing between you and those goals?</li>\n        <li>What would your life look and <em>feel</em> like if those goals were already your reality?</li>\n      </ol>\n      <p style='margin:12px 0 0;color:#666;font-size:13px;'>There are no right answers — just bring your honest reflections.</p>\n    </div>\n\n    <p>If you have any questions before we speak, just hit reply. I read every message personally.</p>\n\n    <div class='sign-off'>\n      <p>With excitement for what's ahead,<br>\n      <strong>{{COACH_NAME}}</strong></p>\n    </div>\n  </div>\n  <div class='footer'>\n    <p>You received this email because you booked a consultation call.<br>\n    Need to reschedule? Simply reply to this email and we'll sort it out.</p>\n  </div>\n</div>\n</body>\n</html>",
+        "options": {
+          "replyTo": "REPLACE_WITH_COACH_EMAIL"
+        }
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "3",
+          "name": "Gmail — Production — Coach"
+        }
+      },
+      "notes": "WELCOME EMAIL: Sent immediately after the CRM is updated. Uses clientFirstName, bookingDate, bookingTime from the Set node upstream. REQUIRED replacements in the message HTML:\n  {{ZOOM_LINK}}   → your Zoom personal meeting link\n  {{COACH_NAME}}  → your name as you want it to appear in sign-offs\n  replyTo         → replace REPLACE_WITH_COACH_EMAIL with your email address\nNote: references use $('Set — Normalize Client Fields') because $json at this point contains the Google Sheets output, not the client fields."
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440005",
+      "name": "Set — Carry Client Data Forward",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [1200, 400],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "carry-001",
+              "name": "clientName",
+              "value": "={{ $('Set — Normalize Client Fields').item.json.clientName }}",
+              "type": "string"
+            },
+            {
+              "id": "carry-002",
+              "name": "clientFirstName",
+              "value": "={{ $('Set — Normalize Client Fields').item.json.clientFirstName }}",
+              "type": "string"
+            },
+            {
+              "id": "carry-003",
+              "name": "clientEmail",
+              "value": "={{ $('Set — Normalize Client Fields').item.json.clientEmail }}",
+              "type": "string"
+            },
+            {
+              "id": "carry-004",
+              "name": "bookingDate",
+              "value": "={{ $('Set — Normalize Client Fields').item.json.bookingDate }}",
+              "type": "string"
+            },
+            {
+              "id": "carry-005",
+              "name": "bookingTime",
+              "value": "={{ $('Set — Normalize Client Fields').item.json.bookingTime }}",
+              "type": "string"
+            },
+            {
+              "id": "carry-006",
+              "name": "coachingGoal",
+              "value": "={{ $('Set — Normalize Client Fields').item.json.coachingGoal }}",
+              "type": "string"
+            },
+            {
+              "id": "carry-007",
+              "name": "source",
+              "value": "={{ $('Set — Normalize Client Fields').item.json.source }}",
+              "type": "string"
+            },
+            {
+              "id": "carry-008",
+              "name": "reminderDateTime",
+              "value": "={{ $('Set — Normalize Client Fields').item.json.reminderDateTime }}",
+              "type": "string"
+            },
+            {
+              "id": "carry-009",
+              "name": "notionDueDate",
+              "value": "={{ $('Set — Normalize Client Fields').item.json.notionDueDate }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "notes": "DATA RELAY: The Gmail node outputs its own send-result object (message ID, thread ID, labels) — not our client fields. This node re-anchors all client data so both downstream branches (Notion and Wait) receive clean, named variables. No configuration required — this node is self-contained."
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440006",
+      "name": "Notion — Create Call Prep Task",
+      "type": "n8n-nodes-base.notion",
+      "typeVersion": 2,
+      "position": [1440, 240],
+      "parameters": {
+        "resource": "databasePage",
+        "operation": "create",
+        "databaseId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_NOTION_DATABASE_ID",
+          "mode": "id"
+        },
+        "title": "={{ 'Prep call — ' + $json.clientFirstName + ' — ' + $json.bookingDate }}",
+        "propertiesUi": {
+          "propertyValues": [
+            {
+              "key": "Client Name",
+              "textValue": "={{ $json.clientName }}"
+            },
+            {
+              "key": "Coaching Goal",
+              "textValue": "={{ $json.coachingGoal }}"
+            },
+            {
+              "key": "Booking Date",
+              "dateValue": "={{ $json.bookingDate }}"
+            },
+            {
+              "key": "Due Date",
+              "dateValue": "={{ $json.notionDueDate }}"
+            },
+            {
+              "key": "Status",
+              "selectValue": "To Do"
+            },
+            {
+              "key": "Notes",
+              "textValue": "={{ 'Review intake form before call.\\n\\nGoal: ' + $json.coachingGoal + '\\nClient email: ' + $json.clientEmail + '\\nSource: ' + $json.source }}"
+            }
+          ]
+        }
+      },
+      "credentials": {
+        "notionApi": {
+          "id": "4",
+          "name": "Notion — Production — Coach"
+        }
+      },
+      "notes": "TASK CREATION: Creates a call prep page in your Notion database immediately after the welcome email is sent. Due Date = day BEFORE the booking (notionDueDate). SETUP REQUIRED:\n  1. Replace REPLACE_WITH_NOTION_DATABASE_ID with your database ID (open database in Notion → Share → Copy link → ID is the 32-char string before the '?')\n  2. Ensure your Notion database has these properties with EXACTLY these names:\n       Client Name  (Text)\n       Coaching Goal  (Text)\n       Booking Date  (Date)\n       Due Date  (Date)\n       Status  (Select — option 'To Do' must exist)\n       Notes  (Text)\n  3. The page Title is auto-set to: 'Prep call — [FirstName] — [Date]'\n  4. Connect a Notion API integration credential (Internal Integration Token)"
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440007",
+      "name": "Wait — Until 24h Before Booking",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [1440, 560],
+      "webhookId": "550e8400-e29b-41d4-a716-446655440099",
+      "parameters": {
+        "resume": "specificTime",
+        "dateTime": "={{ $json.reminderDateTime }}"
+      },
+      "notes": "PAUSE: Halts this execution branch until exactly 24 hours before the booking (reminderDateTime, pre-calculated in the Normalize node). The execution is stored in n8n's database and resumed automatically at the correct time — no polling needed. IMPORTANT: Ensure your n8n instance has sufficient execution retention configured (Settings → Executions) to store executions that span multiple days. On n8n Cloud, executions are retained for your plan's limit. For self-hosted, set EXECUTIONS_DATA_MAX_AGE to at least 30 (days)."
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440008",
+      "name": "Gmail — Send 24h Reminder Email",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2,
+      "position": [1680, 560],
+      "parameters": {
+        "sendTo": "={{ $json.clientEmail }}",
+        "subject": "See you tomorrow! Quick reminder for your coaching call 📋",
+        "emailType": "html",
+        "message": "=<!DOCTYPE html>\n<html lang='en'>\n<head>\n<meta charset='UTF-8'>\n<meta name='viewport' content='width=device-width,initial-scale=1.0'>\n<style>\n  body{margin:0;padding:0;background:#f4f1ee;font-family:Georgia,'Times New Roman',serif;color:#2c2c2c;}\n  .wrapper{max-width:600px;margin:24px auto;background:#ffffff;border-radius:12px;overflow:hidden;box-shadow:0 2px 12px rgba(0,0,0,0.08);}\n  .header{background:linear-gradient(135deg,#1b4332 0%,#2c6e49 100%);padding:40px;text-align:center;}\n  .header h1{margin:0 0 6px;color:#ffffff;font-size:26px;font-weight:normal;}\n  .header p{margin:0;color:#a7c4b5;font-size:15px;}\n  .body{padding:40px;line-height:1.75;font-size:15px;}\n  .reminder-card{background:#f0f7f4;border-left:4px solid #2c6e49;padding:20px 24px;margin:28px 0;border-radius:0 8px 8px 0;}\n  .reminder-card strong{color:#1b4332;font-size:15px;display:block;margin-bottom:10px;}\n  .reminder-card p{margin:4px 0;}\n  .reminder-card a{color:#2c6e49;font-weight:bold;}\n  .tip{background:#f8f4e8;border-left:4px solid #d4a017;padding:16px 20px;margin:24px 0;border-radius:0 8px 8px 0;font-size:14px;color:#5a4a1a;}\n  .sign-off{margin-top:36px;padding-top:24px;border-top:1px solid #e8e0d8;}\n  .footer{background:#f4f1ee;padding:20px 40px;text-align:center;font-size:12px;color:#999;line-height:1.6;}\n</style>\n</head>\n<body>\n<div class='wrapper'>\n  <div class='header'>\n    <h1>See you tomorrow, {{ $json.clientFirstName }}! 👋</h1>\n    <p>Your coaching consultation is coming up</p>\n  </div>\n  <div class='body'>\n    <p>Hi <strong>{{ $json.clientFirstName }}</strong>,</p>\n    <p>Just a quick, friendly reminder that we have our coaching consultation <strong>tomorrow</strong>. I've been looking forward to our conversation!</p>\n\n    <div class='reminder-card'>\n      <strong>📅 Your Booking Details</strong>\n      <p><strong>Date:</strong> {{ $json.bookingDate }}</p>\n      <p><strong>Time:</strong> {{ $json.bookingTime }}</p>\n      <p><strong>Join here:</strong> <a href='{{ZOOM_LINK}}'>Click to open your Zoom call</a></p>\n    </div>\n\n    <div class='tip'>\n      💡 <strong>Quick tip:</strong> Join 2–3 minutes early to make sure your audio and video are working. I'll be there right on time, ready for you.\n    </div>\n\n    <p>If you had a chance to reflect on your top 3 goals — wonderful. If life got in the way and you didn't, no worries at all. Just bring yourself and an open mind — that's all you need.</p>\n\n    <p>I genuinely believe in what's possible for you. The fact that you booked this call already says a lot about your commitment to yourself. See you tomorrow!</p>\n\n    <div class='sign-off'>\n      <p>Warmly,<br>\n      <strong>{{COACH_NAME}}</strong></p>\n    </div>\n\n    <p style='font-size:13px;color:#999;margin-top:28px;'>Need to reschedule? Simply reply to this email and I'll find a time that works for you.</p>\n  </div>\n  <div class='footer'>\n    <p>You received this reminder because you have a coaching consultation booked.<br>\n    To reschedule, reply to this email.</p>\n  </div>\n</div>\n</body>\n</html>",
+        "options": {
+          "replyTo": "REPLACE_WITH_COACH_EMAIL"
+        }
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "3",
+          "name": "Gmail — Production — Coach"
+        }
+      },
+      "notes": "24H REMINDER: Fires automatically after the Wait node resumes. Uses $json directly because the Set — Carry Client Data Forward node (upstream of the Wait) already placed all client fields into $json. Replace {{ZOOM_LINK}} and {{COACH_NAME}} placeholders in the message HTML. Update replyTo with the coach's email."
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440009",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [240, 700],
+      "parameters": {},
+      "notes": "ERROR HANDLER: Activates when any node in this workflow throws an unhandled error. SETUP REQUIRED after importing: note this workflow's ID (shown in the URL when viewing the workflow), then go to Settings (top-right menu) → Error Workflow → select this same workflow. That wires the error trigger to fire within this workflow when a failure occurs. The error data passed includes: $json.workflow.name, $json.execution.lastNodeExecuted, $json.execution.error.message, and $json.execution.id."
+    },
+    {
+      "id": "550e8400-e29b-41d4-a716-446655440010",
+      "name": "Gmail — Alert Coach of Workflow Error",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2,
+      "position": [480, 700],
+      "parameters": {
+        "sendTo": "REPLACE_WITH_COACH_EMAIL",
+        "subject": "=⚠️ Booking Pipeline Error — {{ $json.execution.lastNodeExecuted }} failed",
+        "emailType": "html",
+        "message": "=<!DOCTYPE html>\n<html lang='en'>\n<head>\n<meta charset='UTF-8'>\n<style>\n  body{margin:0;padding:0;font-family:Arial,sans-serif;background:#f5f5f5;color:#333;}\n  .wrapper{max-width:600px;margin:20px auto;background:#fff;border-radius:8px;overflow:hidden;border:1px solid #e0e0e0;}\n  .header{background:#c62828;padding:24px 32px;}\n  .header h2{margin:0;color:#fff;font-size:20px;}\n  .body{padding:32px;}\n  table{width:100%;border-collapse:collapse;margin:20px 0;}\n  td{padding:10px 12px;border-bottom:1px solid #eee;font-size:14px;vertical-align:top;}\n  td:first-child{font-weight:bold;color:#555;width:35%;}\n  .action-box{background:#fff3e0;border-left:4px solid #f57c00;padding:16px 20px;margin:20px 0;border-radius:0 8px 8px 0;}\n  .footer{background:#f5f5f5;padding:16px 32px;text-align:center;font-size:12px;color:#999;}\n</style>\n</head>\n<body>\n<div class='wrapper'>\n  <div class='header'>\n    <h2>⚠️ Booking Pipeline Error Detected</h2>\n  </div>\n  <div class='body'>\n    <p>A node in your <strong>Consultation Booking Pipeline</strong> failed. A client booking may not have been fully processed — please review and complete manually if needed.</p>\n    <table>\n      <tr><td>Workflow</td><td>{{ $json.workflow.name }}</td></tr>\n      <tr><td>Failed Node</td><td>{{ $json.execution.lastNodeExecuted }}</td></tr>\n      <tr><td>Error Message</td><td>{{ $json.execution.error.message }}</td></tr>\n      <tr><td>Execution ID</td><td>{{ $json.execution.id }}</td></tr>\n      <tr><td>Timestamp</td><td>{{ $now.toFormat('yyyy-MM-dd HH:mm:ss') }}</td></tr>\n    </table>\n    <div class='action-box'>\n      <strong>🔧 What to do:</strong>\n      <ol style='margin:8px 0 0;padding-left:20px;'>\n        <li>Log into n8n and open <strong>Executions</strong></li>\n        <li>Find execution ID {{ $json.execution.id }}</li>\n        <li>Click the failed node (red border) to see the full error</li>\n        <li>Manually complete the failed step for the affected client</li>\n      </ol>\n    </div>\n    <p style='font-size:13px;color:#666;'>This is an automated alert. No action was taken automatically after the failure.</p>\n  </div>\n  <div class='footer'>\n    <p>Sent by your n8n Booking Pipeline error handler</p>\n  </div>\n</div>\n</body>\n</html>",
+        "options": {}
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "3",
+          "name": "Gmail — Production — Coach"
+        }
+      },
+      "notes": "ERROR ALERT: Emails the coach with full error details when any pipeline node fails. Replace REPLACE_WITH_COACH_EMAIL with the coach's actual email address. The subject line dynamically includes the name of the failed node. The email body includes the execution ID so the coach can find the failed run in n8n to debug or manually complete the step."
+    }
+  ],
+  "connections": {
+    "Typeform — New Booking Submitted": {
+      "main": [
+        [
+          {
+            "node": "Set — Normalize Client Fields",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set — Normalize Client Fields": {
+      "main": [
+        [
+          {
+            "node": "Google Sheets — Upsert Client to CRM",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Sheets — Upsert Client to CRM": {
+      "main": [
+        [
+          {
+            "node": "Gmail — Send Welcome Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Gmail — Send Welcome Email": {
+      "main": [
+        [
+          {
+            "node": "Set — Carry Client Data Forward",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set — Carry Client Data Forward": {
+      "main": [
+        [
+          {
+            "node": "Notion — Create Call Prep Task",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Wait — Until 24h Before Booking",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait — Until 24h Before Booking": {
+      "main": [
+        [
+          {
+            "node": "Gmail — Send 24h Reminder Email",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Gmail — Alert Coach of Workflow Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "REPLACE_WITH_THIS_WORKFLOW_ID_AFTER_IMPORT"
+  },
+  "tags": [
+    {
+      "name": "client-booking"
+    },
+    {
+      "name": "production"
+    }
+  ],
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "instanceId": ""
+  }
+}

@@ -1,0 +1,174 @@
+{
+  "name": "Order Confirmation — Google Sheets → Gmail",
+  "nodes": [
+    {
+      "id": "a1b2c3d4-e5f6-7890-abcd-ef1234567890",
+      "name": "Watch Sheet for New Orders",
+      "type": "n8n-nodes-base.googleSheetsTrigger",
+      "typeVersion": 4,
+      "position": [240, 300],
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "YOUR_GOOGLE_SHEET_ID_HERE",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Sheet1",
+          "mode": "name"
+        },
+        "event": "rowAdded",
+        "pollTimes": {
+          "item": [
+            {
+              "mode": "everyMinute"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "REPLACE_WITH_YOUR_SHEETS_CREDENTIAL_ID",
+          "name": "Google Sheets account"
+        }
+      }
+    },
+    {
+      "id": "b2c3d4e5-f6a7-8901-bcde-f12345678901",
+      "name": "Validate Email and Name",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [460, 300],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose"
+          },
+          "conditions": [
+            {
+              "id": "cond-email-001",
+              "leftValue": "={{ $json.Email }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            },
+            {
+              "id": "cond-name-001",
+              "leftValue": "={{ $json.Name }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty"
+              }
+            }
+          ],
+          "combinator": "and"
+        }
+      }
+    },
+    {
+      "id": "c3d4e5f6-a7b8-9012-cdef-123456789012",
+      "name": "Build Confirmation Email",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [680, 180],
+      "parameters": {
+        "jsCode": "const d = $input.first().json;\nconst notes = d.Notes ? String(d.Notes).trim() : 'None';\nconst deliveryDate = d['Delivery Date'] ? String(d['Delivery Date']).trim() : 'TBD';\nconst timestamp = d.Timestamp ? String(d.Timestamp).trim() : 'N/A';\nconst items = d.Items ? String(d.Items).trim() : 'N/A';\n\nconst rows = [\n  ['Order Received', timestamp],\n  ['Items Ordered', items],\n  ['Estimated Delivery', deliveryDate],\n  ['Notes', notes]\n];\n\nconst tableRows = rows.map(([label, value], i) => {\n  const bg = i % 2 === 0 ? 'background-color:#f8f9fa;' : 'background-color:#ffffff;';\n  return (\n    '<tr style=\"' + bg + '\">' +\n    '<td style=\"padding:12px 16px;border:1px solid #dee2e6;font-weight:600;width:38%;color:#555;\">' + label + '</td>' +\n    '<td style=\"padding:12px 16px;border:1px solid #dee2e6;color:#333;\">' + value + '</td>' +\n    '</tr>'\n  );\n}).join('');\n\nconst htmlBody =\n  '<!DOCTYPE html>' +\n  '<html lang=\"en\"><head><meta charset=\"UTF-8\"></head>' +\n  '<body style=\"font-family:Arial,Helvetica,sans-serif;color:#333333;background-color:#f4f4f4;margin:0;padding:20px;\">' +\n  '<div style=\"max-width:600px;margin:0 auto;background:#ffffff;border-radius:8px;overflow:hidden;box-shadow:0 2px 8px rgba(0,0,0,0.08);\">' +\n\n  '<div style=\"background-color:#1a73e8;padding:28px 32px;\">' +\n  '<h1 style=\"margin:0;color:#ffffff;font-size:22px;font-weight:600;\">Order Confirmation</h1>' +\n  '</div>' +\n\n  '<div style=\"padding:32px;\">' +\n  '<p style=\"font-size:16px;margin:0 0 16px;\">Hi <strong>' + d.Name + '</strong>,</p>' +\n  '<p style=\"color:#555;margin:0 0 24px;\">Thank you for your order! Here is a full summary of what we received. Please review the details below and reply to this email if anything needs to be corrected.</p>' +\n\n  '<table style=\"width:100%;border-collapse:collapse;margin:0 0 28px;font-size:14px;\">' +\n  '<tbody>' + tableRows + '</tbody>' +\n  '</table>' +\n\n  '<p style=\"color:#555;margin:0 0 12px;\">We will begin processing your order shortly. If you have any questions, simply reply to this email and we will get back to you as soon as possible.</p>' +\n  '<p style=\"color:#555;margin:0;\">We look forward to serving you!</p>' +\n  '</div>' +\n\n  '<div style=\"background-color:#f8f9fa;padding:20px 32px;border-top:1px solid #dee2e6;\">' +\n  '<p style=\"color:#999;font-size:12px;margin:0;\">This is an automated order confirmation. Please do not reply directly to this system message — use the reply-to address above for support.</p>' +\n  '</div>' +\n\n  '</div>' +\n  '</body></html>';\n\nreturn [{\n  json: {\n    to: String(d.Email).trim(),\n    subject: 'Order Confirmed - Thank you, ' + d.Name + '!',\n    htmlBody\n  }\n}];"
+      }
+    },
+    {
+      "id": "d4e5f6a7-b8c9-0123-defa-234567890123",
+      "name": "Send Order Confirmation",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2,
+      "position": [900, 180],
+      "parameters": {
+        "operation": "send",
+        "sendTo": "={{ $json.to }}",
+        "subject": "={{ $json.subject }}",
+        "emailType": "html",
+        "message": "={{ $json.htmlBody }}",
+        "options": {
+          "senderName": "Order Confirmations"
+        }
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "REPLACE_WITH_YOUR_GMAIL_CREDENTIAL_ID",
+          "name": "Gmail account"
+        }
+      }
+    },
+    {
+      "id": "e5f6a7b8-c9d0-1234-efab-345678901234",
+      "name": "Skip — Missing Email or Name",
+      "type": "n8n-nodes-base.noOp",
+      "typeVersion": 1,
+      "position": [680, 440],
+      "parameters": {}
+    }
+  ],
+  "connections": {
+    "Watch Sheet for New Orders": {
+      "main": [
+        [
+          {
+            "node": "Validate Email and Name",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate Email and Name": {
+      "main": [
+        [
+          {
+            "node": "Build Confirmation Email",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Skip — Missing Email or Name",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Build Confirmation Email": {
+      "main": [
+        [
+          {
+            "node": "Send Order Confirmation",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": ""
+  },
+  "staticData": null,
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "instanceId": ""
+  },
+  "pinData": {},
+  "versionId": "v1",
+  "triggerCount": 0,
+  "tags": []
+}
