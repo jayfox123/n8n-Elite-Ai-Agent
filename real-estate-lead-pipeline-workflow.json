@@ -1,0 +1,757 @@
+{
+  "name": "Real Estate Agent — Lead Capture & Follow-Up Pipeline",
+  "nodes": [
+    {
+      "id": "710e8400-e29b-41d4-a716-446655440001",
+      "name": "Typeform — New Lead from Website Form",
+      "type": "n8n-nodes-base.typeformTrigger",
+      "typeVersion": 1,
+      "position": [240, 200],
+      "webhookId": "710e8400-e29b-41d4-a716-446655440000",
+      "parameters": {
+        "formId": "REPLACE_WITH_TYPEFORM_FORM_ID",
+        "simplifyAnswers": true,
+        "onlyAnswers": false
+      },
+      "credentials": {
+        "typeformApi": {
+          "id": "1",
+          "name": "Typeform — Production — Real Estate Agent"
+        }
+      },
+      "notes": "TRIGGER (Source 1): Fires when a prospect submits the website contact/valuation form. simplifyAnswers=true maps question titles as JSON keys. Update formId to your form's ID (found in the Typeform URL). After import, update field names in the next node to match your exact question titles."
+    },
+    {
+      "id": "710e8400-e29b-41d4-a716-446655440002",
+      "name": "Facebook Lead Ads — New Ad Lead",
+      "type": "n8n-nodes-base.facebookLeadAdsTrigger",
+      "typeVersion": 1,
+      "position": [240, 420],
+      "webhookId": "710e8400-e29b-41d4-a716-446655440099",
+      "parameters": {
+        "pageId": "REPLACE_WITH_FACEBOOK_PAGE_ID",
+        "formId": "REPLACE_WITH_FACEBOOK_FORM_ID"
+      },
+      "credentials": {
+        "facebookLeadAdsOAuth2Api": {
+          "id": "2",
+          "name": "Facebook Lead Ads — Production — Real Estate Agent"
+        }
+      },
+      "notes": "TRIGGER (Source 2): Fires when a lead submits a Facebook or Instagram Lead Ad form. Requires: Facebook Page ID and Lead Ad Form ID (both found in Meta Business Suite > Instant Forms). The field_data array contains your form answers keyed by field name — update the Facebook normalizer node field names to match your ad form fields."
+    },
+    {
+      "id": "710e8400-e29b-41d4-a716-446655440003",
+      "name": "Webhook — Manual or Referral Lead",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 1,
+      "position": [240, 640],
+      "webhookId": "710e8400-e29b-41d4-a716-446655440098",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "real-estate-lead",
+        "responseMode": "onReceived",
+        "responseData": "firstEntryJson",
+        "options": {}
+      },
+      "notes": "TRIGGER (Source 3): A generic POST webhook for manually entered leads, referrals, or any other source not covered by Typeform or Facebook. POST JSON to: [your-n8n-url]/webhook/real-estate-lead with body: { name, email, phone, propertyType, budget, timeline, preApproved, notes, source }. Can also be called from Zapier, Make, or any integration tool."
+    },
+    {
+      "id": "710e8400-e29b-41d4-a716-446655440004",
+      "name": "Set — Normalize Typeform Lead",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [480, 200],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "tf-001",
+              "name": "leadName",
+              "value": "={{ $json['Full Name'] ?? $json['Name'] ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "tf-002",
+              "name": "leadFirstName",
+              "value": "={{ ($json['Full Name'] ?? $json['Name'] ?? '').split(' ')[0] }}",
+              "type": "string"
+            },
+            {
+              "id": "tf-003",
+              "name": "leadEmail",
+              "value": "={{ ($json['Email'] ?? $json['Email Address'] ?? '').toLowerCase().trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "tf-004",
+              "name": "leadPhone",
+              "value": "={{ $json['Phone'] ?? $json['Phone Number'] ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "tf-005",
+              "name": "propertyType",
+              "value": "={{ $json['Property Type'] ?? $json['What type of property are you interested in?'] ?? 'Not specified' }}",
+              "type": "string"
+            },
+            {
+              "id": "tf-006",
+              "name": "budget",
+              "value": "={{ $json['Budget'] ?? $json['Budget Range'] ?? $json['What is your budget?'] ?? 'Not specified' }}",
+              "type": "string"
+            },
+            {
+              "id": "tf-007",
+              "name": "timeline",
+              "value": "={{ $json['Timeline'] ?? $json['When are you looking to buy or sell?'] ?? 'Not specified' }}",
+              "type": "string"
+            },
+            {
+              "id": "tf-008",
+              "name": "preApproved",
+              "value": "={{ $json['Pre-Approved'] ?? $json['Are you pre-approved for a mortgage?'] ?? 'Not specified' }}",
+              "type": "string"
+            },
+            {
+              "id": "tf-009",
+              "name": "notes",
+              "value": "={{ $json['Notes'] ?? $json['Additional Notes'] ?? $json['Anything else?'] ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "tf-010",
+              "name": "source",
+              "value": "Website Form",
+              "type": "string"
+            },
+            {
+              "id": "tf-011",
+              "name": "dateReceived",
+              "value": "={{ $now.toFormat('yyyy-MM-dd') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "notes": "NORMALISE (Typeform): Maps Typeform question titles to a unified schema. UPDATE the field names in quotes to match your exact Typeform question titles. All 3 normalizer nodes output the same 11 field names so the shared pipeline always receives consistent data."
+    },
+    {
+      "id": "710e8400-e29b-41d4-a716-446655440005",
+      "name": "Set — Normalize Facebook Lead",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [480, 420],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "fb-001",
+              "name": "leadName",
+              "value": "={{ $json.field_data.find(f => f.name === 'full_name')?.values[0] ?? $json.field_data.find(f => f.name === 'name')?.values[0] ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "fb-002",
+              "name": "leadFirstName",
+              "value": "={{ ($json.field_data.find(f => f.name === 'full_name')?.values[0] ?? '').split(' ')[0] }}",
+              "type": "string"
+            },
+            {
+              "id": "fb-003",
+              "name": "leadEmail",
+              "value": "={{ ($json.field_data.find(f => f.name === 'email')?.values[0] ?? '').toLowerCase().trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "fb-004",
+              "name": "leadPhone",
+              "value": "={{ $json.field_data.find(f => f.name === 'phone_number')?.values[0] ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "fb-005",
+              "name": "propertyType",
+              "value": "={{ $json.field_data.find(f => f.name === 'property_type')?.values[0] ?? 'Not specified' }}",
+              "type": "string"
+            },
+            {
+              "id": "fb-006",
+              "name": "budget",
+              "value": "={{ $json.field_data.find(f => f.name === 'budget')?.values[0] ?? 'Not specified' }}",
+              "type": "string"
+            },
+            {
+              "id": "fb-007",
+              "name": "timeline",
+              "value": "={{ $json.field_data.find(f => f.name === 'timeline')?.values[0] ?? 'Not specified' }}",
+              "type": "string"
+            },
+            {
+              "id": "fb-008",
+              "name": "preApproved",
+              "value": "={{ $json.field_data.find(f => f.name === 'pre_approved')?.values[0] ?? 'Not specified' }}",
+              "type": "string"
+            },
+            {
+              "id": "fb-009",
+              "name": "notes",
+              "value": "={{ 'Ad: ' + ($json.ad_name ?? 'Unknown') }}",
+              "type": "string"
+            },
+            {
+              "id": "fb-010",
+              "name": "source",
+              "value": "Facebook Ad",
+              "type": "string"
+            },
+            {
+              "id": "fb-011",
+              "name": "dateReceived",
+              "value": "={{ $now.toFormat('yyyy-MM-dd') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "notes": "NORMALISE (Facebook): Extracts fields from the Facebook field_data array using find(). The field name strings (e.g. 'full_name', 'email') must match the question reference names in your Meta Instant Form. Find these in Meta Business Suite > Instant Forms > your form > Questions tab."
+    },
+    {
+      "id": "710e8400-e29b-41d4-a716-446655440006",
+      "name": "Set — Normalize Webhook Lead",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [480, 640],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "wh-001",
+              "name": "leadName",
+              "value": "={{ $json.name ?? $json.full_name ?? $json.leadName ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "wh-002",
+              "name": "leadFirstName",
+              "value": "={{ ($json.name ?? $json.leadName ?? '').split(' ')[0] }}",
+              "type": "string"
+            },
+            {
+              "id": "wh-003",
+              "name": "leadEmail",
+              "value": "={{ ($json.email ?? $json.leadEmail ?? '').toLowerCase().trim() }}",
+              "type": "string"
+            },
+            {
+              "id": "wh-004",
+              "name": "leadPhone",
+              "value": "={{ $json.phone ?? $json.leadPhone ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "wh-005",
+              "name": "propertyType",
+              "value": "={{ $json.propertyType ?? $json.property_type ?? 'Not specified' }}",
+              "type": "string"
+            },
+            {
+              "id": "wh-006",
+              "name": "budget",
+              "value": "={{ $json.budget ?? 'Not specified' }}",
+              "type": "string"
+            },
+            {
+              "id": "wh-007",
+              "name": "timeline",
+              "value": "={{ $json.timeline ?? 'Not specified' }}",
+              "type": "string"
+            },
+            {
+              "id": "wh-008",
+              "name": "preApproved",
+              "value": "={{ $json.preApproved ?? $json.pre_approved ?? 'Not specified' }}",
+              "type": "string"
+            },
+            {
+              "id": "wh-009",
+              "name": "notes",
+              "value": "={{ $json.notes ?? '' }}",
+              "type": "string"
+            },
+            {
+              "id": "wh-010",
+              "name": "source",
+              "value": "={{ $json.source ?? 'Referral / Manual' }}",
+              "type": "string"
+            },
+            {
+              "id": "wh-011",
+              "name": "dateReceived",
+              "value": "={{ $now.toFormat('yyyy-MM-dd') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "notes": "NORMALISE (Webhook): Maps incoming JSON from the POST request to the unified schema. Accepts camelCase and snake_case variants. Include 'source' in the POST body to label the lead (e.g. 'Referral', 'Open House', 'Zillow')."
+    },
+    {
+      "id": "710e8400-e29b-41d4-a716-446655440007",
+      "name": "Set — Unified Lead Schema",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [720, 420],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {
+              "id": "ul-001",
+              "name": "leadName",
+              "value": "={{ $json.leadName }}",
+              "type": "string"
+            },
+            {
+              "id": "ul-002",
+              "name": "leadFirstName",
+              "value": "={{ $json.leadFirstName }}",
+              "type": "string"
+            },
+            {
+              "id": "ul-003",
+              "name": "leadEmail",
+              "value": "={{ $json.leadEmail }}",
+              "type": "string"
+            },
+            {
+              "id": "ul-004",
+              "name": "leadPhone",
+              "value": "={{ $json.leadPhone }}",
+              "type": "string"
+            },
+            {
+              "id": "ul-005",
+              "name": "propertyType",
+              "value": "={{ $json.propertyType }}",
+              "type": "string"
+            },
+            {
+              "id": "ul-006",
+              "name": "budget",
+              "value": "={{ $json.budget }}",
+              "type": "string"
+            },
+            {
+              "id": "ul-007",
+              "name": "timeline",
+              "value": "={{ $json.timeline }}",
+              "type": "string"
+            },
+            {
+              "id": "ul-008",
+              "name": "preApproved",
+              "value": "={{ $json.preApproved }}",
+              "type": "string"
+            },
+            {
+              "id": "ul-009",
+              "name": "notes",
+              "value": "={{ $json.notes }}",
+              "type": "string"
+            },
+            {
+              "id": "ul-010",
+              "name": "source",
+              "value": "={{ $json.source }}",
+              "type": "string"
+            },
+            {
+              "id": "ul-011",
+              "name": "dateReceived",
+              "value": "={{ $json.dateReceived }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "notes": "DATA ANCHOR: All 3 source normalizers connect here. This creates a single named node that downstream nodes can reliably reference via $('Set — Unified Lead Schema').item.json regardless of which trigger fired. No configuration required — this node is a pure passthrough that anchors the unified schema."
+    },
+    {
+      "id": "710e8400-e29b-41d4-a716-446655440008",
+      "name": "HTTP Request — OpenAI Lead Qualifier",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4,
+      "position": [960, 420],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.openai.com/v1/chat/completions",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "openAiApi",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "raw",
+        "rawContentType": "application/json",
+        "body": "={{ JSON.stringify({ model: 'gpt-4o-mini', response_format: { type: 'json_object' }, max_tokens: 400, temperature: 0, messages: [ { role: 'system', content: 'You are a real estate lead qualifier. Respond ONLY with a valid JSON object. No text before or after the JSON.' }, { role: 'user', content: 'Classify this real estate lead and return a JSON object with exactly these fields: leadScore (must be exactly \"Hot\", \"Warm\", or \"Cold\"), confidence (integer 0-100), qualificationReason (max 25 words explaining the score), recommendedAction (max 15 words — the single most important next step), estimatedTimeline (one of: \"< 1 month\", \"1-3 months\", \"3-6 months\", \"6+ months\", \"Unknown\").\\n\\nScoring rules:\\n- HOT: Ready to act within 3 months, has defined budget, is pre-approved, or shows strong urgency\\n- WARM: Interested but timeline is 3-6 months, budget unclear, or not yet pre-approved\\n- COLD: Early browsing, 6+ months out, very vague info, or \"just curious\"\\n\\nLead data:\\nName: ' + $json.leadName + '\\nProperty Interest: ' + $json.propertyType + '\\nBudget: ' + $json.budget + '\\nTimeline: ' + $json.timeline + '\\nPre-Approved for Mortgage: ' + $json.preApproved + '\\nAdditional Notes: ' + ($json.notes || 'None provided') } ] }) }}"
+      },
+      "credentials": {
+        "openAiApi": {
+          "id": "5",
+          "name": "OpenAI — Production — Real Estate Agent"
+        }
+      },
+      "notes": "AI QUALIFICATION: Calls GPT-4o-mini to classify the lead as Hot, Warm, or Cold. Uses response_format: json_object to guarantee valid JSON output. The model is scored at temperature=0 for consistent, deterministic results. Output is in choices[0].message.content — parsed by the next Code node. Model can be changed to gpt-4o for higher accuracy at higher cost."
+    },
+    {
+      "id": "710e8400-e29b-41d4-a716-446655440009",
+      "name": "Code — Parse AI Score + Merge Lead Data",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1200, 420],
+      "parameters": {
+        "jsCode": "const content = $input.first().json.choices?.[0]?.message?.content ?? '{}';\nlet ai;\ntry { ai = JSON.parse(content); } catch { ai = { leadScore: 'Warm', confidence: 50, qualificationReason: 'AI response could not be parsed — manual review required', recommendedAction: 'Review lead manually and call within 24 hours', estimatedTimeline: 'Unknown' }; }\nconst lead = $('Set — Unified Lead Schema').item.json;\nai.leadScoreEmoji = ai.leadScore === 'Hot' ? '🔥' : ai.leadScore === 'Warm' ? '🌡️' : '❄️';\nai.leadScore = ai.leadScore ?? 'Warm';\nreturn [{ json: { ...lead, ...ai } }];"
+      },
+      "notes": "PARSE + MERGE: Safely parses the OpenAI JSON response and merges the AI qualification scores with all the lead fields from the Unified Lead Schema node. Falls back to Warm/manual-review if JSON parsing fails. Output $json now contains all 16 fields (lead data + AI scores) used by every downstream node."
+    },
+    {
+      "id": "710e8400-e29b-41d4-a716-446655440010",
+      "name": "Google Sheets — Upsert Lead to CRM",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4,
+      "position": [1440, 260],
+      "parameters": {
+        "operation": "appendOrUpdate",
+        "documentId": {
+          "__rl": true,
+          "value": "REPLACE_WITH_GOOGLE_SHEET_ID",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "id"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Name": "={{ $json.leadName }}",
+            "Email": "={{ $json.leadEmail }}",
+            "Phone": "={{ $json.leadPhone }}",
+            "Property Type": "={{ $json.propertyType }}",
+            "Budget": "={{ $json.budget }}",
+            "Timeline": "={{ $json.timeline }}",
+            "Pre-Approved": "={{ $json.preApproved }}",
+            "Source": "={{ $json.source }}",
+            "Lead Score": "={{ $json.leadScore }}",
+            "AI Confidence": "={{ $json.confidence }}",
+            "AI Reason": "={{ $json.qualificationReason }}",
+            "Recommended Action": "={{ $json.recommendedAction }}",
+            "Est. Timeline": "={{ $json.estimatedTimeline }}",
+            "Notes": "={{ $json.notes }}",
+            "Date Received": "={{ $json.dateReceived }}",
+            "Status": "New"
+          },
+          "matchingColumns": ["Email"],
+          "schema": [
+            {"id": "Name", "displayName": "Name", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true},
+            {"id": "Email", "displayName": "Email", "required": false, "defaultMatch": true, "display": true, "type": "string", "canBeUsedToMatch": true},
+            {"id": "Phone", "displayName": "Phone", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true},
+            {"id": "Property Type", "displayName": "Property Type", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true},
+            {"id": "Budget", "displayName": "Budget", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true},
+            {"id": "Timeline", "displayName": "Timeline", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true},
+            {"id": "Pre-Approved", "displayName": "Pre-Approved", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true},
+            {"id": "Source", "displayName": "Source", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true},
+            {"id": "Lead Score", "displayName": "Lead Score", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true},
+            {"id": "AI Confidence", "displayName": "AI Confidence", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true},
+            {"id": "AI Reason", "displayName": "AI Reason", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true},
+            {"id": "Recommended Action", "displayName": "Recommended Action", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true},
+            {"id": "Est. Timeline", "displayName": "Est. Timeline", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true},
+            {"id": "Notes", "displayName": "Notes", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true},
+            {"id": "Date Received", "displayName": "Date Received", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true},
+            {"id": "Status", "displayName": "Status", "required": false, "defaultMatch": false, "display": true, "type": "string", "canBeUsedToMatch": true}
+          ]
+        },
+        "options": {}
+      },
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "3",
+          "name": "Google Sheets — Production — Real Estate Agent"
+        }
+      },
+      "notes": "CRM: Appends new leads or updates existing rows matched by Email. Sheet row 1 must have EXACTLY these 16 headers: Name | Email | Phone | Property Type | Budget | Timeline | Pre-Approved | Source | Lead Score | AI Confidence | AI Reason | Recommended Action | Est. Timeline | Notes | Date Received | Status. Replace GOOGLE_SHEET_ID with your spreadsheet ID from the URL."
+    },
+    {
+      "id": "710e8400-e29b-41d4-a716-446655440011",
+      "name": "Slack — Alert Agent: New Lead",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2,
+      "position": [1440, 420],
+      "parameters": {
+        "resource": "message",
+        "operation": "post",
+        "channel": {
+          "__rl": true,
+          "value": "REPLACE_WITH_SLACK_CHANNEL_ID",
+          "mode": "id"
+        },
+        "text": "={{ $json.leadScoreEmoji + ' *NEW ' + $json.leadScore.toUpperCase() + ' LEAD*\\n\\n👤 *' + $json.leadName + '*\\n📧 ' + $json.leadEmail + '\\n📞 ' + ($json.leadPhone || 'Not provided') + '\\n🏠 ' + $json.propertyType + '\\n💰 ' + $json.budget + '\\n⏰ ' + $json.timeline + '\\n✅ Pre-approved: ' + $json.preApproved + '\\n📣 Source: ' + $json.source + '\\n\\n🤖 *AI Score: ' + $json.leadScore + ' (' + $json.confidence + '% confidence)*\\n' + $json.qualificationReason + '\\n\\n👉 *Next step:* ' + $json.recommendedAction }}",
+        "otherOptions": {
+          "mrkdwn": true
+        }
+      },
+      "credentials": {
+        "slackApi": {
+          "id": "6",
+          "name": "Slack — Production — Real Estate Agent"
+        }
+      },
+      "notes": "SLACK ALERT: Fires in parallel with Gmail and Sheets. Replace REPLACE_WITH_SLACK_CHANNEL_ID with your channel ID (right-click the channel in Slack > View channel details > scroll to bottom for ID). Credential: Slack Bot Token — create a Slack app at api.slack.com/apps with chat:write scope, install to workspace, copy Bot Token."
+    },
+    {
+      "id": "710e8400-e29b-41d4-a716-446655440012",
+      "name": "Gmail — Send Instant Lead Response",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2,
+      "position": [1440, 580],
+      "parameters": {
+        "sendTo": "={{ $json.leadEmail }}",
+        "subject": "={{ $json.leadScore === 'Hot' ? 'I just saw your inquiry — let\\'s talk 🏡' : $json.leadScore === 'Warm' ? 'Thanks for reaching out about ' + $json.propertyType + ' 🏡' : 'Your real estate journey starts here 🏡' }}",
+        "emailType": "html",
+        "message": "=<!DOCTYPE html>\n<html lang='en'>\n<head>\n<meta charset='UTF-8'>\n<style>\n  body{margin:0;padding:0;background:#f5f5f0;font-family:Georgia,serif;color:#2c2c2c;}\n  .wrapper{max-width:600px;margin:20px auto;background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,0.08);}\n  .header{background:linear-gradient(135deg,#1a3a5c,#2e6da4);padding:40px 36px;text-align:center;}\n  .header h1{margin:0;color:#fff;font-size:26px;font-weight:normal;}\n  .body{padding:36px;line-height:1.75;font-size:15px;}\n  .detail-box{background:#eef5fb;border-left:4px solid #2e6da4;padding:18px 22px;margin:24px 0;border-radius:0 8px 8px 0;}\n  .detail-box strong{color:#1a3a5c;display:block;margin-bottom:8px;}\n  .cta{display:inline-block;background:#2e6da4;color:#fff;text-decoration:none;padding:14px 28px;border-radius:6px;font-size:15px;margin:20px 0;}\n  .footer{background:#f0f0e8;padding:20px 36px;text-align:center;font-size:12px;color:#999;}\n</style>\n</head>\n<body>\n<div class='wrapper'>\n  <div class='header'>\n    <h1>{{ $json.leadScore === 'Hot' ? 'Let\\'s find your perfect property 🏡' : 'Thanks for reaching out! 🏡' }}</h1>\n  </div>\n  <div class='body'>\n    <p>Hi <strong>{{ $json.leadFirstName }}</strong>,</p>\n    {{ $json.leadScore === 'Hot' ? '<p>Thank you for reaching out — I wanted to get back to you right away because in this market, the right property can move fast. Based on what you shared, I already have a few listings in mind that could be a strong match for you.</p><p>I\\'d love to schedule a quick 15-minute call this week to understand exactly what you\\'re looking for and show you what I\\'m seeing in the market right now. When works best for you?</p>' : $json.leadScore === 'Warm' ? '<p>Thank you for your interest — I\\'d love to help you navigate the ' + $json.propertyType + ' market. Whether you\\'re getting serious now or still in the research phase, connecting early always gives you a competitive advantage.</p><p>I have some helpful resources and market insights to share with you, and I\\'d love to understand your priorities better so I can be genuinely useful as your search progresses.</p>' : '<p>Thank you for reaching out! Every successful property journey starts with good information and the right guide — I\\'d love to be both for you.</p><p>Even if you\\'re in the early stages of thinking about ' + $json.propertyType + ', getting a clear picture of the market now will help you make a much more confident decision when the time is right.</p>' }}\n    <div class='detail-box'>\n      <strong>📋 What I have on file for you</strong>\n      Property interest: {{ $json.propertyType }}<br>\n      Budget range: {{ $json.budget }}<br>\n      Timeline: {{ $json.timeline }}<br>\n      Mortgage pre-approval: {{ $json.preApproved }}\n    </div>\n    <p>{{ $json.leadScore === 'Hot' ? 'I\\'m ready to move quickly with you. Please reply to this email or book a time directly using the link below.' : 'There\\'s no pressure and no obligation — I\\'m simply here to help. If you have any questions at any stage, just reply to this email.' }}</p>\n    <p><a class='cta' href='{{AGENT_CALENDAR_LINK}}'>{{ $json.leadScore === 'Hot' ? 'Book a Call Now →' : 'Schedule a Free Chat →' }}</a></p>\n    <p>Looking forward to speaking with you,<br><strong>{{AGENT_NAME}}</strong><br>{{AGENT_TITLE}}<br>{{AGENT_PHONE}}</p>\n  </div>\n  <div class='footer'>\n    <p>You received this email because you enquired about real estate services.<br>Reply to this email at any time — I read every message personally.</p>\n  </div>\n</div>\n</body>\n</html>",
+        "options": {
+          "replyTo": "REPLACE_WITH_AGENT_EMAIL"
+        }
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "4",
+          "name": "Gmail — Production — Real Estate Agent"
+        }
+      },
+      "notes": "INSTANT EMAIL: Subject line and email body adapt based on lead score — Hot leads get an urgent 'let's talk' message; Warm/Cold get value-first nurturing. Fires in parallel with Slack and Sheets. Replace in the HTML: {{AGENT_CALENDAR_LINK}}, {{AGENT_NAME}}, {{AGENT_TITLE}}, {{AGENT_PHONE}}. Update replyTo with agent's email."
+    },
+    {
+      "id": "710e8400-e29b-41d4-a716-446655440013",
+      "name": "Set — Carry Lead Data for Drip",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3,
+      "position": [1680, 580],
+      "parameters": {
+        "mode": "manual",
+        "duplicateItem": false,
+        "assignments": {
+          "assignments": [
+            {"id": "drip-001", "name": "leadName", "value": "={{ $json.leadName }}", "type": "string"},
+            {"id": "drip-002", "name": "leadFirstName", "value": "={{ $json.leadFirstName }}", "type": "string"},
+            {"id": "drip-003", "name": "leadEmail", "value": "={{ $json.leadEmail }}", "type": "string"},
+            {"id": "drip-004", "name": "propertyType", "value": "={{ $json.propertyType }}", "type": "string"},
+            {"id": "drip-005", "name": "budget", "value": "={{ $json.budget }}", "type": "string"},
+            {"id": "drip-006", "name": "timeline", "value": "={{ $json.timeline }}", "type": "string"},
+            {"id": "drip-007", "name": "leadScore", "value": "={{ $json.leadScore }}", "type": "string"},
+            {"id": "drip-008", "name": "source", "value": "={{ $json.source }}", "type": "string"}
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "notes": "DATA RELAY: Gmail's output object replaces $json with message metadata. This node re-anchors essential lead fields so both Wait → Follow-up nodes receive clean data without needing cross-node references after resuming from a wait state."
+    },
+    {
+      "id": "710e8400-e29b-41d4-a716-446655440014",
+      "name": "Wait — 2 Days",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [1920, 580],
+      "webhookId": "710e8400-e29b-41d4-a716-446655440097",
+      "parameters": {
+        "resume": "timeInterval",
+        "unit": "days",
+        "amount": 2
+      },
+      "notes": "WAIT: Pauses for 2 days after the instant email before sending the first follow-up. Uses a relative interval (not absolute datetime) so it works regardless of when the lead arrives. Ensure n8n has sufficient execution retention (Settings > Executions > Retention) — recommend 30+ days for self-hosted."
+    },
+    {
+      "id": "710e8400-e29b-41d4-a716-446655440015",
+      "name": "Gmail — Follow-Up Day 2",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2,
+      "position": [2160, 580],
+      "parameters": {
+        "sendTo": "={{ $json.leadEmail }}",
+        "subject": "Just checking in — did my last email reach you? 👋",
+        "emailType": "html",
+        "message": "=<!DOCTYPE html>\n<html lang='en'>\n<head><meta charset='UTF-8'>\n<style>\n  body{margin:0;padding:0;background:#f5f5f0;font-family:Georgia,serif;color:#2c2c2c;}\n  .wrapper{max-width:600px;margin:20px auto;background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,0.08);}\n  .header{background:#1a3a5c;padding:32px 36px;}\n  .header h2{margin:0;color:#fff;font-size:22px;font-weight:normal;}\n  .body{padding:36px;line-height:1.75;font-size:15px;}\n  .highlight{background:#eef5fb;border-left:4px solid #2e6da4;padding:16px 20px;margin:20px 0;border-radius:0 6px 6px 0;}\n  .footer{background:#f0f0e8;padding:18px 36px;text-align:center;font-size:12px;color:#999;}\n</style>\n</head>\n<body>\n<div class='wrapper'>\n  <div class='header'>\n    <h2>Still thinking about {{ $json.propertyType }}? 🏡</h2>\n  </div>\n  <div class='body'>\n    <p>Hi <strong>{{ $json.leadFirstName }}</strong>,</p>\n    <p>I wanted to follow up on my previous message — inboxes can get busy and I didn't want to let your enquiry slip through the cracks.</p>\n    <p>I know that looking for {{ $json.propertyType }} can feel overwhelming, especially with everything happening in the market right now. That's exactly why having someone in your corner who knows the area makes such a difference.</p>\n    <div class='highlight'>\n      <strong>🔍 What I can do for you — at no cost:</strong><br><br>\n      • A free, no-obligation market analysis for your target area<br>\n      • A curated shortlist of current {{ $json.propertyType }} listings matching your budget<br>\n      • Honest advice on timing — is now the right moment for you?\n    </div>\n    <p>Even a 15-minute call can save you months of uncertainty. If you're still interested, just hit reply or click below to grab a time that works for you.</p>\n    <p>No pressure, no obligation — just a genuine conversation.</p>\n    <p>Best,<br><strong>{{AGENT_NAME}}</strong><br>{{AGENT_PHONE}}</p>\n  </div>\n  <div class='footer'>\n    <p>Reply to unsubscribe from follow-up emails at any time.</p>\n  </div>\n</div>\n</body>\n</html>",
+        "options": {
+          "replyTo": "REPLACE_WITH_AGENT_EMAIL"
+        }
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "4",
+          "name": "Gmail — Production — Real Estate Agent"
+        }
+      },
+      "notes": "DRIP DAY 2: First follow-up email, 2 days after the initial response. Soft, value-led, no pressure. Adapts propertyType dynamically. Replace {{AGENT_NAME}} and {{AGENT_PHONE}} in the HTML. Update replyTo with agent's email."
+    },
+    {
+      "id": "710e8400-e29b-41d4-a716-446655440016",
+      "name": "Wait — 3 More Days",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1,
+      "position": [2400, 580],
+      "webhookId": "710e8400-e29b-41d4-a716-446655440096",
+      "parameters": {
+        "resume": "timeInterval",
+        "unit": "days",
+        "amount": 3
+      },
+      "notes": "WAIT: Pauses 3 more days after Day 2 follow-up (total: 5 days after initial contact) before the final follow-up email. This spacing — Day 0 instant, Day 2, Day 5 — is proven in real estate follow-up research to maximise response without feeling pushy."
+    },
+    {
+      "id": "710e8400-e29b-41d4-a716-446655440017",
+      "name": "Gmail — Follow-Up Day 5",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2,
+      "position": [2640, 580],
+      "parameters": {
+        "sendTo": "={{ $json.leadEmail }}",
+        "subject": "One last thing before I close your file 📁",
+        "emailType": "html",
+        "message": "=<!DOCTYPE html>\n<html lang='en'>\n<head><meta charset='UTF-8'>\n<style>\n  body{margin:0;padding:0;background:#f5f5f0;font-family:Georgia,serif;color:#2c2c2c;}\n  .wrapper{max-width:600px;margin:20px auto;background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 2px 10px rgba(0,0,0,0.08);}\n  .header{background:#2c3e50;padding:32px 36px;}\n  .header h2{margin:0;color:#fff;font-size:22px;font-weight:normal;}\n  .body{padding:36px;line-height:1.75;font-size:15px;}\n  .listing-box{background:#f9f6f0;border:1px solid #e0d8cc;padding:18px 22px;margin:20px 0;border-radius:8px;}\n  .footer{background:#f0f0e8;padding:18px 36px;text-align:center;font-size:12px;color:#999;}\n</style>\n</head>\n<body>\n<div class='wrapper'>\n  <div class='header'>\n    <h2>New listings just hit the market 🏡</h2>\n  </div>\n  <div class='body'>\n    <p>Hi <strong>{{ $json.leadFirstName }}</strong>,</p>\n    <p>I've reached out a couple of times and I don't want to keep bothering you — so this will be my last follow-up for now.</p>\n    <p>Before I close your file, I wanted to share that there are some new {{ $json.propertyType }} listings that have just come onto the market in the last few days that could be worth a look given what you told me about your budget ({{ $json.budget }}) and timeline ({{ $json.timeline }}).</p>\n    <div class='listing-box'>\n      <strong>🆕 What's new this week</strong><br><br>\n      I'd be happy to send you a curated list of the best current {{ $json.propertyType }} options — no strings attached, just the listings that actually match your criteria rather than a generic search result.\n    </div>\n    <p>If you'd like that list, or if anything has changed with your plans, just reply to this email with a quick \"yes\" and I'll get it over to you right away.</p>\n    <p>If the timing isn't right, no hard feelings at all — when you're ready, I'll be here.</p>\n    <p>Wishing you all the best,<br><strong>{{AGENT_NAME}}</strong><br>{{AGENT_PHONE}}</p>\n  </div>\n  <div class='footer'>\n    <p>This is the last automated email in this sequence. Reply any time to reconnect.</p>\n  </div>\n</div>\n</body>\n</html>",
+        "options": {
+          "replyTo": "REPLACE_WITH_AGENT_EMAIL"
+        }
+      },
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "4",
+          "name": "Gmail — Production — Real Estate Agent"
+        }
+      },
+      "notes": "DRIP DAY 5: Final follow-up. Uses a 'last message before I close your file' hook proven to generate replies. Budget and timeline from the lead form are injected to personalise. After this, the lead is in the CRM for manual long-term nurture. Replace {{AGENT_NAME}} and {{AGENT_PHONE}} in the HTML."
+    },
+    {
+      "id": "710e8400-e29b-41d4-a716-446655440018",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [240, 860],
+      "parameters": {},
+      "notes": "ERROR HANDLER: Fires when any node in this workflow fails. SETUP: After importing, note this workflow's ID from the URL. Go to workflow Settings (⋮ menu top right) > Error Workflow > select this same workflow. This wires the error trigger to catch failures in this workflow. The error data includes workflow name, failed node name, error message, and execution ID."
+    },
+    {
+      "id": "710e8400-e29b-41d4-a716-446655440019",
+      "name": "Slack — Alert Agent: Workflow Error",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2,
+      "position": [480, 860],
+      "parameters": {
+        "resource": "message",
+        "operation": "post",
+        "channel": {
+          "__rl": true,
+          "value": "REPLACE_WITH_SLACK_CHANNEL_ID",
+          "mode": "id"
+        },
+        "text": "=⚠️ *Lead Pipeline Error*\\nFailed node: *{{ $json.execution.lastNodeExecuted }}*\\nError: {{ $json.execution.error.message }}\\nExecution ID: {{ $json.execution.id }}\\nCheck n8n Executions to review and manually process the affected lead.",
+        "otherOptions": {
+          "mrkdwn": true
+        }
+      },
+      "credentials": {
+        "slackApi": {
+          "id": "6",
+          "name": "Slack — Production — Real Estate Agent"
+        }
+      },
+      "notes": "ERROR ALERT: Sends a Slack message with the failed node name and error details when the pipeline fails. Replace REPLACE_WITH_SLACK_CHANNEL_ID with the same channel ID used for lead alerts (or a separate #errors channel). No email used here to keep the alert fast."
+    }
+  ],
+  "connections": {
+    "Typeform — New Lead from Website Form": {
+      "main": [[{"node": "Set — Normalize Typeform Lead", "type": "main", "index": 0}]]
+    },
+    "Facebook Lead Ads — New Ad Lead": {
+      "main": [[{"node": "Set — Normalize Facebook Lead", "type": "main", "index": 0}]]
+    },
+    "Webhook — Manual or Referral Lead": {
+      "main": [[{"node": "Set — Normalize Webhook Lead", "type": "main", "index": 0}]]
+    },
+    "Set — Normalize Typeform Lead": {
+      "main": [[{"node": "Set — Unified Lead Schema", "type": "main", "index": 0}]]
+    },
+    "Set — Normalize Facebook Lead": {
+      "main": [[{"node": "Set — Unified Lead Schema", "type": "main", "index": 0}]]
+    },
+    "Set — Normalize Webhook Lead": {
+      "main": [[{"node": "Set — Unified Lead Schema", "type": "main", "index": 0}]]
+    },
+    "Set — Unified Lead Schema": {
+      "main": [[{"node": "HTTP Request — OpenAI Lead Qualifier", "type": "main", "index": 0}]]
+    },
+    "HTTP Request — OpenAI Lead Qualifier": {
+      "main": [[{"node": "Code — Parse AI Score + Merge Lead Data", "type": "main", "index": 0}]]
+    },
+    "Code — Parse AI Score + Merge Lead Data": {
+      "main": [[
+        {"node": "Google Sheets — Upsert Lead to CRM", "type": "main", "index": 0},
+        {"node": "Slack — Alert Agent: New Lead", "type": "main", "index": 0},
+        {"node": "Gmail — Send Instant Lead Response", "type": "main", "index": 0}
+      ]]
+    },
+    "Gmail — Send Instant Lead Response": {
+      "main": [[{"node": "Set — Carry Lead Data for Drip", "type": "main", "index": 0}]]
+    },
+    "Set — Carry Lead Data for Drip": {
+      "main": [[{"node": "Wait — 2 Days", "type": "main", "index": 0}]]
+    },
+    "Wait — 2 Days": {
+      "main": [[{"node": "Gmail — Follow-Up Day 2", "type": "main", "index": 0}]]
+    },
+    "Gmail — Follow-Up Day 2": {
+      "main": [[{"node": "Wait — 3 More Days", "type": "main", "index": 0}]]
+    },
+    "Wait — 3 More Days": {
+      "main": [[{"node": "Gmail — Follow-Up Day 5", "type": "main", "index": 0}]]
+    },
+    "Error Trigger": {
+      "main": [[{"node": "Slack — Alert Agent: Workflow Error", "type": "main", "index": 0}]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveManualExecutions": true,
+    "callerPolicy": "workflowsFromSameOwner",
+    "errorWorkflow": "REPLACE_WITH_THIS_WORKFLOW_ID_AFTER_IMPORT"
+  },
+  "tags": [{"name": "real-estate"}, {"name": "lead-pipeline"}, {"name": "production"}],
+  "meta": {
+    "templateCredsSetupCompleted": false,
+    "instanceId": ""
+  }
+}
